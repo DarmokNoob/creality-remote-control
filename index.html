@@ -3,6 +3,7 @@
 <html>
 	<head>
 		<title>Creality Halot Remote Control</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js" integrity="sha512-g2TeAWw5GPnX7z0Kn8nFbYfeHcvAu/tx6d6mrLe/90mkCxO+RcptyYpksUz35EO337F83bZwcmUyHiHamspkfg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.js" integrity="sha512-NQVmLzNy4Lr5QTrmXvq/WzTMUnRHmv7nyIT/M6LyGPBS+TIeRxZ+YQaqWxjpRpvRMQSuYPQURZz/+pLi81xXeA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<style>
@@ -142,7 +143,106 @@
 			}
 			.file-item.loaded:hover { background: var(--loaded-hover-bg); }
 
+			.progress-bar-container {
+				width: 100%;
+				height: 24px;
+				background: var(--bg);
+				border: 1px solid var(--border);
+				border-radius: 6px;
+				overflow: hidden;
+				margin: 8px 0;
+			}
+			.progress-bar-fill {
+				height: 100%;
+				background: linear-gradient(90deg, #4697bd, #6bb8d9);
+				transition: width 0.5s ease;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				color: white;
+				font-size: 12px;
+				font-weight: bold;
+				min-width: 2em;
+			}
+			.completion-time {
+				font-size: 18px;
+				font-weight: bold;
+			}
+
 			#log { color: var(--muted); }
+
+			#progressThumbnailSmall,
+			#completionTimeMobile {
+				display: none;
+			}
+
+			@media (max-width: 900px) {
+				.main-layout {
+					flex-direction: column;
+				}
+				.right-column {
+					width: 100%;
+				}
+				.left-column {
+					min-width: 0;
+				}
+			}
+
+			@media (max-width: 600px) and (orientation: portrait) {
+				.main-layout {
+					flex-direction: column;
+				}
+				.left-column,
+				.right-column {
+					display: contents;
+				}
+				.main-layout > br {
+					display: none;
+				}
+
+				#sse { order: -6; margin-bottom: 16px; }
+				#progressPanel { order: -5; }
+				#cmds { order: -4; margin-bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+				.camera-box { order: -3; }
+				.status-block { order: -2; margin-bottom: 16px; }
+				#fileCmds { order: -1; margin-bottom: 16px; }
+				#usbFiles { order: 0; margin-bottom: 16px; }
+
+				.preview-box { display: none; }
+				#completionPanel { display: none; }
+
+				#progressPanel {
+					display: flex;
+					flex-wrap: wrap;
+					align-items: flex-start;
+					gap: 12px;
+				}
+				#progressMainInfo {
+					flex: 1;
+					min-width: 160px;
+				}
+				#progressThumbnailSmall {
+					display: block;
+					width: 80px;
+					height: 80px;
+					object-fit: cover;
+					border-radius: 4px;
+					background: #000;
+					flex: 0 0 auto;
+				}
+				#completionTimeMobile {
+					display: block;
+					font-size: 14px;
+					font-weight: bold;
+					margin-top: 4px;
+					width: 100%;
+				}
+
+				input[type=submit] {
+					padding: 12px 16px;
+					font-size: 16px;
+				}
+			}
 		</style>
    	</head>
    
@@ -159,7 +259,7 @@
 				<input type=submit value="Disconnect" onClick="javascript:disconnect()">
 			</div><br>
 			<div id = "fileCmds">
-				File upload: <input type="file" id="inputFile" />
+				File upload: <input type="file" id="inputFile" accept=".cxdlp" />
 				<input type=submit value="Upload" onClick="javascript:uploadFile()">
 			</div><br>
 			<div id = "usbFiles">
@@ -171,12 +271,28 @@
 				<input type=submit value="Print" onClick="javascript:startPrint()">
 				<input type=submit value="Pause" onClick="javascript:sendCmd('PRINT_PAUSE')">
 				<input type=submit value="Stop" onClick="javascript:stopPrint()">
-			    <input type=submit value="Reboot Printer" onClick="javascript:rebootPrinter()" style="margin-left: 20px; color: #c0392b;">
+				<input type=submit value="Reboot Printer" onClick="javascript:rebootPrinter()" style="margin-left: 20px; color: #c0392b;">
 			</div><br>
-			
-			<div id = "fileStatus"></div><br>
-			<div id = "status"></div><br>
-			<div id = "log" style="font-size:11px;"></div>
+
+			<div class="panel" id="progressPanel">
+				<div id="progressMainInfo">
+					<div class="preview-filename" id="progressFilename">No active print</div>
+					<div class="progress-bar-container">
+						<div class="progress-bar-fill" id="progressBarFill">0%</div>
+					</div>
+					<div style="font-size: 13px; color: var(--muted);">
+						Layer <span id="progressLayerText">0 / 0</span>
+					</div>
+				</div>
+				<img id="progressThumbnailSmall">
+				<div class="completion-time" id="completionTimeMobile">—</div>
+			</div>
+
+			<div class="status-block">
+				<div id = "fileStatus"></div><br>
+				<div id = "status"></div><br>
+				<div id = "log" style="font-size:11px;"></div>
+			</div>
 		</div>
 
 		<div class="right-column">
@@ -191,6 +307,11 @@
 			<div class="panel camera-box">
 				<b>Camera Feed</b><br>
 				<img id="cameraFeed" onclick="openLightbox()">
+			</div>
+
+			<div class="panel" id="completionPanel">
+				<b>Completion</b><br>
+				<div class="completion-time" id="completionTime">—</div>
 			</div>
 		</div>
 	</div>
@@ -230,11 +351,26 @@
 			function printStatus(stat){
 				lastPrintStatus = stat.printStatus;
 
+				var pct = Math.round((stat.curSliceLayer/stat.sliceLayerCount)*1000)/10;
+				if (isNaN(pct)) pct = 0;
+				document.getElementById('progressBarFill').style.width = pct + '%';
+				document.getElementById('progressBarFill').textContent = pct + '%';
+				document.getElementById('progressFilename').textContent = stat.filename || 'No active print';
+				document.getElementById('progressLayerText').textContent = stat.curSliceLayer + ' / ' + stat.sliceLayerCount;
+
+				var doneAtText = '—';
+				if (stat.printRemainTime && stat.printStatus === "PRINT_PROCESSING") {
+					var doneAt = new Date(Date.now() + stat.printRemainTime * 1000);
+					doneAtText = doneAt.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'});
+				}
+				document.getElementById('completionTime').textContent = doneAtText;
+				document.getElementById('completionTimeMobile').textContent = doneAtText;
+
 				code = "";
 				code += "Status: " + stat.printStatus + "<br>\n";
 				code += "Filename: " + stat.filename + "<br>\n";
 				code += "Time left: " + new Date(stat.printRemainTime*1000).toISOString().substring(11, 19) + "<br>\n";
-				code += "Progress: " + Math.round((stat.curSliceLayer/stat.sliceLayerCount)*1000)/10 + "%<br>\n";
+				code += "Progress: " + pct + "%<br>\n";
 				code += "Current layer: " + stat.curSliceLayer + "<br>\n";
 				code += "Total layers: " + stat.sliceLayerCount + "<br>\n";
 				code += "Print exposure: " + stat.printExposure + "s<br>\n";
@@ -418,14 +554,11 @@
 			function onPageLoad(){
 				console.log(window.location.hash);
 
-				// Build camera and default WebSocket URLs from whatever host actually
-				// served this page, rather than hardcoding an IP or using "localhost"
-				// (which in a browser always means the viewer's own machine, not the printer).
 				var host = window.location.hostname;
 				document.getElementById('cameraFeed').src = 'http://' + host + ':8081/?action=stream';
 				document.getElementById('url').value = 'ws://' + host + ':18188/';
 
-				if ("onhashchange" in window) // does the browser support the hashchange event?
+				if ("onhashchange" in window)
 				window.onhashchange = function () {
 					updateParamsFromHash();
 				}
@@ -438,18 +571,21 @@
 				var nameDiv = document.getElementById('previewFilename');
 				var placeholder = document.getElementById('previewPlaceholder');
 				var img = document.getElementById('previewThumbnail');
+				var imgSmall = document.getElementById('progressThumbnailSmall');
 
 				if (!filename) {
 					nameDiv.textContent = '';
 					placeholder.style.display = 'flex';
 					placeholder.textContent = 'No file loaded';
 					img.style.display = 'none';
+					imgSmall.src = '';
 					return;
 				}
 
 				nameDiv.textContent = filename;
-				// Cache-bust so switching files always shows the right thumbnail
-				img.src = '/api/thumbnail?filename=' + encodeURIComponent(filename) + '&t=' + Date.now();
+				var thumbUrl = '/api/thumbnail?filename=' + encodeURIComponent(filename) + '&t=' + Date.now();
+				img.src = thumbUrl;
+				imgSmall.src = thumbUrl;
 				img.onload = function(){
 					placeholder.style.display = 'none';
 					img.style.display = 'block';
@@ -479,10 +615,6 @@
 					});
 
 					if (udiskFiles.length > 0) {
-						// Keep the global 'file' reference in sync with whatever's
-						// actually loaded on the printer, even on a fresh page load
-						// where no click has happened yet - otherwise Print silently
-						// does nothing because file.name is undefined.
 						file = {name: udiskFiles[0]};
 						showPreview(udiskFiles[0]);
 					} else {
