@@ -1,0 +1,353 @@
+/* Halot Remote Control - stylesheet
+ * Extracted from index.html so content/layout stay independent.
+ * Sections: theming variables, base layout, panels/components,
+ * file list, progress/connection UI, then responsive breakpoints
+ * (tablet/narrow-window fallback, then phone portrait+landscape).
+ */
+
+/* ---------- Theming ---------- */
+
+:root {
+	--bg: #ffffff;
+	--fg: #1a1a1a;
+	--panel-bg: #f5f5f5;
+	--border: #cccccc;
+	--hover-bg: #eef4ff;
+	--loaded-bg: #a0ffa0;
+	--loaded-hover-bg: #8ef08e;
+	--link: #0645ad;
+	--muted: #666666;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #1a1a1a;
+		--fg: #e8e8e8;
+		--panel-bg: #262626;
+		--border: #444444;
+		--hover-bg: #2d3a4a;
+		--loaded-bg: #1f5c1f;
+		--loaded-hover-bg: #276b27;
+		--link: #6ea8fe;
+		--muted: #999999;
+	}
+}
+
+/* ---------- Base layout ---------- */
+
+body {
+	font-family: sans-serif;
+	margin: 20px;
+	background: var(--bg);
+	color: var(--fg);
+}
+
+a { color: var(--link); }
+
+.main-layout { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+.left-column { flex: 1; min-width: 350px; }
+.right-column { flex: 0 0 auto; width: 480px; }
+
+/* ---------- Panels / shared components ---------- */
+
+.panel {
+	border: 2px solid var(--border);
+	border-radius: 8px;
+	padding: 10px;
+	background: var(--panel-bg);
+	margin-bottom: 16px;
+}
+
+.preview-box img,
+.camera-box img {
+	max-width: 100%;
+	width: 100%;
+	border-radius: 4px;
+	display: block;
+	background: #000;
+}
+
+.camera-box img {
+	cursor: pointer;
+}
+
+.lightbox-overlay {
+	display: none;
+	position: fixed;
+	top: 0; left: 0;
+	width: 100%; height: 100%;
+	background: rgba(0, 0, 0, 0.9);
+	z-index: 1000;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+.lightbox-overlay.active { display: flex; }
+.lightbox-overlay img {
+	max-width: 95%;
+	max-height: 95%;
+	border-radius: 4px;
+}
+
+.preview-filename {
+	font-weight: bold;
+	font-size: 14px;
+	margin-bottom: 8px;
+	word-break: break-word;
+	min-height: 1.4em;
+}
+
+.preview-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1 / 1;
+	background: #000;
+	border-radius: 4px;
+	color: var(--muted);
+	font-size: 13px;
+	text-align: center;
+	padding: 10px;
+}
+
+input[type=submit] {
+	cursor: pointer;
+	background: var(--panel-bg);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 6px 10px;
+}
+input[type=submit]:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+input[type=text] {
+	background: var(--bg);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 4px 6px;
+}
+
+/* ---------- File list (USB drive / internal storage) ---------- */
+
+.file-list {
+	max-height: 400px;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	margin-top: 8px;
+}
+.file-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--border);
+	font-size: 14px;
+}
+.file-item:last-child { border-bottom: none; }
+.file-item:hover { background: var(--hover-bg); }
+.file-item.loaded {
+	background: var(--loaded-bg);
+	font-weight: bold;
+}
+.file-item.loaded:hover { background: var(--loaded-hover-bg); }
+.file-item-name {
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.file-item-actions {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+.file-item-actions span {
+	cursor: pointer;
+	margin-left: 10px;
+	opacity: 0.7;
+}
+.file-item-actions span:hover { opacity: 1; }
+
+/* ---------- Progress bar / completion / connection status ---------- */
+
+.progress-bar-container {
+	width: 100%;
+	height: 24px;
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	overflow: hidden;
+	margin: 8px 0;
+}
+.progress-bar-fill {
+	height: 100%;
+	background: linear-gradient(90deg, #4697bd, #6bb8d9);
+	transition: width 0.5s ease;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: white;
+	font-size: 12px;
+	font-weight: bold;
+	min-width: 2em;
+}
+.completion-time {
+	font-size: 18px;
+	font-weight: bold;
+}
+/* Idle placeholder (current time) uses the default text color; once a real
+ * projected finish time is showing, switch to the progress-bar blue so it's
+ * obviously not just "the current time" anymore. */
+.completion-time.estimating {
+	color: #4697bd;
+}
+
+/* Status/log text: long unbroken tokens (raw JSON, long filenames with no
+ * spaces) must wrap here, or they force this column - and everything
+ * stacked with it on mobile - wider than the viewport. */
+.status-block {
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+#log { color: var(--muted); }
+
+.conn-status {
+	font-size: 20px;
+	line-height: 1;
+	color: #c0392b;
+}
+.conn-status.connected { color: #2ecc71; }
+.conn-status.auth-error { color: #e6a817; }
+
+#progressThumbnailSmall,
+#completionTimeMobile {
+	display: none;
+}
+
+/* ---------- Tablet / narrow-window fallback ---------- */
+
+@media (max-width: 900px) {
+	.main-layout {
+		flex-direction: column;
+	}
+	.right-column {
+		width: 100%;
+	}
+	.left-column {
+		min-width: 0;
+	}
+}
+
+/* ---------- Phone layout (portrait, and landscape by height since a
+   landscape phone is wide but short - width alone can't tell it apart
+   from a tablet/narrow desktop window) ---------- */
+
+@media (max-width: 600px) and (orientation: portrait),
+       (max-height: 500px) and (orientation: landscape) {
+	body {
+		/* Backstop: nothing should be able to force horizontal scroll/zoom
+		 * regardless of what content shows up here later. */
+		overflow-x: hidden;
+	}
+
+	.main-layout {
+		flex-direction: column;
+		min-width: 0;
+		/* Base .main-layout uses align-items:flex-start (desktop columns
+		 * size independently) - override so stacked mobile panels fill the
+		 * full width instead of shrink-to-fit. */
+		align-items: stretch;
+	}
+	.left-column,
+	.right-column {
+		display: contents;
+	}
+	.main-layout > br {
+		display: none;
+	}
+
+	#sse {
+		order: -6;
+		margin-bottom: 16px;
+		padding: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		background: var(--panel-bg);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		min-width: 0;
+	}
+	#sse input[type=text] {
+		flex: 1 1 100px;
+		min-width: 0;
+		font-size: 14px;
+		padding: 8px;
+	}
+	#sse input[type=submit] {
+		flex: 0 0 auto;
+		padding: 8px 10px;
+		font-size: 13px;
+	}
+	#progressPanel { order: -5; min-width: 0; }
+	#cmds { order: -4; margin-bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
+	.camera-box { order: -3; min-width: 0; }
+	.status-block { order: -2; margin-bottom: 16px; min-width: 0; }
+	#fileCmds { order: -1; margin-bottom: 16px; min-width: 0; }
+	#usbFiles { order: 0; margin-bottom: 16px; min-width: 0; }
+	#udiskOnlyFiles { order: 0; margin-bottom: 16px; min-width: 0; }
+
+	.preview-box { display: none; }
+	#completionPanel { display: none; }
+
+	#progressPanel {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 12px;
+	}
+	#progressMainInfo {
+		flex: 1;
+		min-width: 160px;
+	}
+	#progressThumbnailSmall {
+		display: block;
+		width: 80px;
+		height: 80px;
+		object-fit: cover;
+		border-radius: 4px;
+		background: #000;
+		flex: 0 0 auto;
+	}
+	#completionTimeMobile {
+		display: block;
+		font-size: 14px;
+		font-weight: bold;
+		margin-top: 4px;
+		width: 100%;
+	}
+
+	/* The camera stream's native resolution shouldn't dictate this box's
+	 * height - bound the frame (not the whole panel, so the "Camera Feed"
+	 * label above it keeps its own normal height) to a fixed aspect ratio
+	 * and crop-to-fill, so its footprint is predictable and the status
+	 * block after it never visually overlaps it. */
+	.camera-frame {
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+		border-radius: 4px;
+	}
+	.camera-frame img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	input[type=submit] {
+		padding: 12px 16px;
+		font-size: 16px;
+	}
+}

@@ -6,244 +6,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js" integrity="sha512-g2TeAWw5GPnX7z0Kn8nFbYfeHcvAu/tx6d6mrLe/90mkCxO+RcptyYpksUz35EO337F83bZwcmUyHiHamspkfg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.js" integrity="sha512-NQVmLzNy4Lr5QTrmXvq/WzTMUnRHmv7nyIT/M6LyGPBS+TIeRxZ+YQaqWxjpRpvRMQSuYPQURZz/+pLi81xXeA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-		<style>
-			:root {
-				--bg: #ffffff;
-				--fg: #1a1a1a;
-				--panel-bg: #f5f5f5;
-				--border: #cccccc;
-				--hover-bg: #eef4ff;
-				--loaded-bg: #a0ffa0;
-				--loaded-hover-bg: #8ef08e;
-				--link: #0645ad;
-				--muted: #666666;
-			}
-
-			@media (prefers-color-scheme: dark) {
-				:root {
-					--bg: #1a1a1a;
-					--fg: #e8e8e8;
-					--panel-bg: #262626;
-					--border: #444444;
-					--hover-bg: #2d3a4a;
-					--loaded-bg: #1f5c1f;
-					--loaded-hover-bg: #276b27;
-					--link: #6ea8fe;
-					--muted: #999999;
-				}
-			}
-
-			body {
-				font-family: sans-serif;
-				margin: 20px;
-				background: var(--bg);
-				color: var(--fg);
-			}
-
-			a { color: var(--link); }
-
-			.main-layout { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
-			.left-column { flex: 1; min-width: 350px; }
-			.right-column { flex: 0 0 auto; width: 480px; }
-
-			.panel {
-				border: 2px solid var(--border);
-				border-radius: 8px;
-				padding: 10px;
-				background: var(--panel-bg);
-				margin-bottom: 16px;
-			}
-
-			.preview-box img,
-			.camera-box img {
-				max-width: 100%;
-				width: 100%;
-				border-radius: 4px;
-				display: block;
-				background: #000;
-			}
-
-			.camera-box img {
-				cursor: pointer;
-			}
-
-			.lightbox-overlay {
-				display: none;
-				position: fixed;
-				top: 0; left: 0;
-				width: 100%; height: 100%;
-				background: rgba(0, 0, 0, 0.9);
-				z-index: 1000;
-				align-items: center;
-				justify-content: center;
-				cursor: pointer;
-			}
-			.lightbox-overlay.active { display: flex; }
-			.lightbox-overlay img {
-				max-width: 95%;
-				max-height: 95%;
-				border-radius: 4px;
-			}
-
-			.preview-filename {
-				font-weight: bold;
-				font-size: 14px;
-				margin-bottom: 8px;
-				word-break: break-word;
-				min-height: 1.4em;
-			}
-
-			.preview-placeholder {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				aspect-ratio: 1 / 1;
-				background: #000;
-				border-radius: 4px;
-				color: var(--muted);
-				font-size: 13px;
-				text-align: center;
-				padding: 10px;
-			}
-
-			input[type=submit] {
-				cursor: pointer;
-				background: var(--panel-bg);
-				color: var(--fg);
-				border: 1px solid var(--border);
-				border-radius: 4px;
-				padding: 6px 10px;
-			}
-			input[type=text] {
-				background: var(--bg);
-				color: var(--fg);
-				border: 1px solid var(--border);
-				border-radius: 4px;
-				padding: 4px 6px;
-			}
-
-			.file-list {
-				max-height: 400px;
-				overflow-y: auto;
-				border: 1px solid var(--border);
-				border-radius: 6px;
-				margin-top: 8px;
-			}
-			.file-item {
-				padding: 8px 12px;
-				cursor: pointer;
-				border-bottom: 1px solid var(--border);
-				font-size: 14px;
-			}
-			.file-item:last-child { border-bottom: none; }
-			.file-item:hover { background: var(--hover-bg); }
-			.file-item.loaded {
-				background: var(--loaded-bg);
-				font-weight: bold;
-			}
-			.file-item.loaded:hover { background: var(--loaded-hover-bg); }
-
-			.progress-bar-container {
-				width: 100%;
-				height: 24px;
-				background: var(--bg);
-				border: 1px solid var(--border);
-				border-radius: 6px;
-				overflow: hidden;
-				margin: 8px 0;
-			}
-			.progress-bar-fill {
-				height: 100%;
-				background: linear-gradient(90deg, #4697bd, #6bb8d9);
-				transition: width 0.5s ease;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				color: white;
-				font-size: 12px;
-				font-weight: bold;
-				min-width: 2em;
-			}
-			.completion-time {
-				font-size: 18px;
-				font-weight: bold;
-			}
-
-			#log { color: var(--muted); }
-
-			#progressThumbnailSmall,
-			#completionTimeMobile {
-				display: none;
-			}
-
-			@media (max-width: 900px) {
-				.main-layout {
-					flex-direction: column;
-				}
-				.right-column {
-					width: 100%;
-				}
-				.left-column {
-					min-width: 0;
-				}
-			}
-
-			@media (max-width: 600px) and (orientation: portrait) {
-				.main-layout {
-					flex-direction: column;
-				}
-				.left-column,
-				.right-column {
-					display: contents;
-				}
-				.main-layout > br {
-					display: none;
-				}
-
-				#sse { order: -6; margin-bottom: 16px; }
-				#progressPanel { order: -5; }
-				#cmds { order: -4; margin-bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
-				.camera-box { order: -3; }
-				.status-block { order: -2; margin-bottom: 16px; }
-				#fileCmds { order: -1; margin-bottom: 16px; }
-				#usbFiles { order: 0; margin-bottom: 16px; }
-
-				.preview-box { display: none; }
-				#completionPanel { display: none; }
-
-				#progressPanel {
-					display: flex;
-					flex-wrap: wrap;
-					align-items: flex-start;
-					gap: 12px;
-				}
-				#progressMainInfo {
-					flex: 1;
-					min-width: 160px;
-				}
-				#progressThumbnailSmall {
-					display: block;
-					width: 80px;
-					height: 80px;
-					object-fit: cover;
-					border-radius: 4px;
-					background: #000;
-					flex: 0 0 auto;
-				}
-				#completionTimeMobile {
-					display: block;
-					font-size: 14px;
-					font-weight: bold;
-					margin-top: 4px;
-					width: 100%;
-				}
-
-				input[type=submit] {
-					padding: 12px 16px;
-					font-size: 16px;
-				}
-			}
-		</style>
+		<link rel="stylesheet" href="style.css">
    	</head>
    
    	<body onload="onPageLoad()">
@@ -253,19 +16,24 @@
 	<div class="main-layout">
 		<div class="left-column">
 			<div id = "sse">
-				URL: <input type=text value="" id="url">
-				password: <input type=text value="0" id="password">
-				<input type=submit value="Connect" onClick="javascript:connect()">
-				<input type=submit value="Disconnect" onClick="javascript:disconnect()">
+				<span id="connStatus" class="conn-status" title="Disconnected">●</span>
+				<input type=text value="" id="url" placeholder="ws://printer-ip:18188/">
+				<input type=text value="0" id="password" placeholder="password">
+				<input type=submit value="Connect" id="connectBtn" onClick="javascript:connect()">
+				<input type=submit value="Disconnect" id="disconnectBtn" onClick="javascript:disconnect()">
 			</div><br>
 			<div id = "fileCmds">
-				File upload: <input type="file" id="inputFile" accept=".cxdlp" />
+				File upload: <input type="file" id="inputFile" accept=".cxdlp,application/octet-stream" />
 				<input type=submit value="Upload" onClick="javascript:uploadFile()">
 			</div><br>
 			<div id = "usbFiles">
 					<b>USB Drive Files:</b>
-					<input type=submit value="Refresh List" onClick="javascript:loadUsbFiles()">
+					<input type=submit value="Refresh" onClick="javascript:loadUsbFiles()">
 					<div id="usbFileList" class="file-list"></div>
+			</div><br>
+			<div id = "udiskOnlyFiles">
+					<b>Internal Storage Only:</b>
+					<div id="udiskOnlyFileList" class="file-list"></div>
 			</div><br>
 			<div id = "cmds">
 				<input type=submit value="Print" onClick="javascript:startPrint()">
@@ -306,11 +74,13 @@
 
 			<div class="panel camera-box">
 				<b>Camera Feed</b><br>
-				<img id="cameraFeed" onclick="openLightbox()">
+				<div class="camera-frame">
+					<img id="cameraFeed" onclick="openLightbox()">
+				</div>
 			</div>
 
 			<div class="panel" id="completionPanel">
-				<b>Completion</b><br>
+				<b>Estimated Completion</b><br>
 				<div class="completion-time" id="completionTime">—</div>
 			</div>
 		</div>
@@ -323,6 +93,8 @@
 			var file;
 			var token;
 			var lastPrintStatus = null;
+			var passwordSynced = false;
+			var authErrorAlerted = false;
 	
 			document.getElementById('inputFile').addEventListener('change', function(e) {
 				  file = document.getElementById('inputFile').files[0];
@@ -358,13 +130,18 @@
 				document.getElementById('progressFilename').textContent = stat.filename || 'No active print';
 				document.getElementById('progressLayerText').textContent = stat.curSliceLayer + ' / ' + stat.sliceLayerCount;
 
-				var doneAtText = '—';
-				if (stat.printRemainTime && stat.printStatus === "PRINT_PROCESSING") {
-					var doneAt = new Date(Date.now() + stat.printRemainTime * 1000);
-					doneAtText = doneAt.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'});
-				}
-				document.getElementById('completionTime').textContent = doneAtText;
-				document.getElementById('completionTimeMobile').textContent = doneAtText;
+				// Idle placeholder is just the current time, so the display
+				// always shows something recognizable; once actively
+				// printing it switches to a real projected finish time
+				// (and a distinct color, via the 'estimating' class).
+				var isEstimating = stat.printRemainTime && stat.printStatus === "PRINT_PROCESSING";
+				var doneAtSource = isEstimating ? new Date(Date.now() + stat.printRemainTime * 1000) : new Date();
+				var doneAtText = doneAtSource.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'});
+
+				[document.getElementById('completionTime'), document.getElementById('completionTimeMobile')].forEach(function(el){
+					el.textContent = doneAtText;
+					el.classList.toggle('estimating', isEstimating);
+				});
 
 				code = "";
 				code += "Status: " + stat.printStatus + "<br>\n";
@@ -445,8 +222,66 @@
 			}
 		
 			function disconnect(){
-				log("Disconnecting...");	
+				log("Disconnecting...");
 				ws.close();
+			}
+
+			// Makes it obvious at a glance (without reading the small status
+			// dot) whether we're connected - the inactive button of the pair
+			// greys out. 'disconnected': nothing to disconnect, so that
+			// button is disabled (also avoids calling ws.close() on a
+			// possibly-undefined ws before any connection has been made).
+			// 'connecting': transport is open but not yet confirmed
+			// authenticated - Connect stays enabled/normal so retrying with
+			// a corrected password is always possible. 'connected': the
+			// printer has actually confirmed the password is good.
+			function setConnUI(state){
+				var connectBtn = document.getElementById('connectBtn');
+				var disconnectBtn = document.getElementById('disconnectBtn');
+
+				if (state === 'connected') {
+					connectBtn.value = 'Connected';
+					connectBtn.disabled = true;
+					disconnectBtn.disabled = false;
+				} else if (state === 'connecting') {
+					connectBtn.value = 'Connect';
+					connectBtn.disabled = false;
+					disconnectBtn.disabled = false;
+				} else {
+					connectBtn.value = 'Connect';
+					connectBtn.disabled = false;
+					disconnectBtn.disabled = true;
+				}
+			}
+
+			function handleAuthError(){
+				var dot = document.getElementById('connStatus');
+				dot.classList.remove('connected');
+				dot.classList.add('auth-error');
+				dot.title = 'Auth failed - wrong password';
+				setConnUI('connecting');
+
+				log("ERROR: printer rejected the password (TOKEN_ERROR).");
+
+				if (!authErrorAlerted) {
+					authErrorAlerted = true;
+					alert("Wrong password - the printer rejected it (TOKEN_ERROR).\n\nCheck the password field and reconnect.");
+				}
+			}
+
+			// Only push the password to halot-server's own stored config
+			// once, per connection, after it's actually been proven to work
+			// - never sync a password that hasn't been confirmed correct,
+			// or a typo could overwrite a previously-working stored value.
+			function syncPasswordOnce(){
+				if (passwordSynced) return;
+				passwordSynced = true;
+
+				fetch('/api/config', {
+					method: 'POST',
+					headers: {'Content-Type': 'application/json'},
+					body: JSON.stringify({password: password})
+				}).catch(function(){});
 			}
 
 			var readEventHandler = function(evt) {
@@ -493,14 +328,26 @@
 
 					window.location.hash = "url="+url+"&password="+password;
 
+					// Reset per-connection guards: the WS "opening" is just a
+					// transport-level handshake - it says nothing about
+					// whether this password is actually correct. Both of
+					// these only get resolved once the first GET_PRINT_STATUS
+					// response actually comes back (see ws.onmessage below).
+					passwordSynced = false;
+					authErrorAlerted = false;
+
 				    // Let us open a web socket
 				    ws = new WebSocket(url);
-					
+
 				   	ws.onopen = function() {
-						log("Connected.");
-					  
+						log("Connected, verifying password...");
+						var dot = document.getElementById('connStatus');
+						dot.classList.remove('connected', 'auth-error');
+						dot.title = 'Connected - verifying password...';
+						setConnUI('connecting');
+
 						getStatus();
-			  
+
 						statusTimer = setInterval(getStatus, 5000);
 					};
 					
@@ -511,7 +358,18 @@
 						cmd = msg.cmd;
 						
 						if (cmd == "GET_PRINT_STATUS") {
-							printStatus(msg);
+							if (msg.printStatus === "TOKEN_ERROR") {
+								handleAuthError();
+							} else {
+								var dot = document.getElementById('connStatus');
+								dot.classList.remove('auth-error');
+								dot.classList.add('connected');
+								dot.title = 'Connected';
+								setConnUI('connected');
+
+								printStatus(msg);
+								syncPasswordOnce();
+							}
 
 						} else if (cmd == "START_FILE") {
 							offset = parseInt(msg.offset)
@@ -524,14 +382,21 @@
 
 						} else if (cmd == "CHECK_DATA") {
 							printFileStatus(msg);
+							if (msg.checkstate && msg.received >= msg.size) {
+								loadUsbFiles();
+							}
 						}
 
 						log("< " + received_msg);
 					};
 					
-					ws.onclose = function() { 
+					ws.onclose = function() {
 						clearInterval(statusTimer);
-						log("Connection is closed..."); 
+						log("Connection is closed...");
+						var dot = document.getElementById('connStatus');
+						dot.classList.remove('connected', 'auth-error');
+						dot.title = 'Disconnected';
+						setConnUI('disconnected');
 					};
 	
 				} else {
@@ -554,6 +419,8 @@
 			function onPageLoad(){
 				console.log(window.location.hash);
 
+				setConnUI('disconnected');
+
 				var host = window.location.hostname;
 				document.getElementById('cameraFeed').src = 'http://' + host + ':8081/?action=stream';
 				document.getElementById('url').value = 'ws://' + host + ':18188/';
@@ -563,8 +430,22 @@
 					updateParamsFromHash();
 				}
 
-				updateParamsFromHash();
-				loadUsbFiles();
+				// Pre-fill the password from whatever halot-server last had
+				// synced (so a second device doesn't start back at "0" after
+				// it's been changed elsewhere) - a URL hash still wins below,
+				// for the rare bookmarked/forwarded-link case.
+				fetch('/api/config').then(function(r){ return r.json(); }).then(function(cfg){
+					if (cfg.password) {
+						document.getElementById('password').value = cfg.password;
+					}
+				}).catch(function(){}).then(function(){
+					updateParamsFromHash();
+					loadUsbFiles();
+
+					// Print status is unknown until connected, so connect
+					// automatically instead of waiting for a manual tap.
+					connect();
+				});
 			}
 
 			function showPreview(filename){
@@ -597,6 +478,35 @@
 				};
 			}
 			
+			function makeFileRow(name, location, loaded){
+				var item = document.createElement('div');
+				item.className = 'file-item' + (loaded ? ' loaded' : '');
+
+				var label = document.createElement('span');
+				label.className = 'file-item-name';
+				label.textContent = (loaded ? "\u2705 " : "") + name;
+				label.onclick = function(){ loadFileToQueue(name); };
+				item.appendChild(label);
+
+				var actions = document.createElement('span');
+				actions.className = 'file-item-actions';
+
+				var renameBtn = document.createElement('span');
+				renameBtn.textContent = '\u270e';
+				renameBtn.title = 'Rename';
+				renameBtn.onclick = function(e){ e.stopPropagation(); renameFile(name, location); };
+				actions.appendChild(renameBtn);
+
+				var deleteBtn = document.createElement('span');
+				deleteBtn.textContent = '\ud83d\uddd1';
+				deleteBtn.title = 'Delete';
+				deleteBtn.onclick = function(e){ e.stopPropagation(); deleteFile(name, location); };
+				actions.appendChild(deleteBtn);
+
+				item.appendChild(actions);
+				return item;
+			}
+
 			function loadUsbFiles(){
             	Promise.all([
 					fetch('/api/usb-files').then(r => r.json()),
@@ -607,12 +517,21 @@
 					listDiv.innerHTML = '';
 					usbFiles.forEach(function(name){
 						var loaded = udiskFiles.includes(name);
-						var item = document.createElement('div');
-						item.className = 'file-item' + (loaded ? ' loaded' : '');
-						item.textContent = (loaded ? "\u2705 " : "") + name;
-						item.onclick = function(){ loadFileToQueue(name); };
-						listDiv.appendChild(item);
+						listDiv.appendChild(makeFileRow(name, 'usb', loaded));
 					});
+
+					// Files that landed via native upload never touch the USB
+					// drive, so they'd otherwise be invisible/unmanageable here.
+					var udiskOnly = udiskFiles.filter(function(name){ return !usbFiles.includes(name); });
+					var udiskOnlyListDiv = document.getElementById('udiskOnlyFileList');
+					udiskOnlyListDiv.innerHTML = '';
+					udiskOnly.forEach(function(name){
+						udiskOnlyListDiv.appendChild(makeFileRow(name, 'udisk', true));
+					});
+					// Nothing to show is the common case (everything on
+					// internal storage also came from the USB drive) - don't
+					// leave an empty heading with nothing under it.
+					document.getElementById('udiskOnlyFiles').style.display = udiskOnly.length > 0 ? '' : 'none';
 
 					if (udiskFiles.length > 0) {
 						file = {name: udiskFiles[0]};
@@ -620,6 +539,42 @@
 					} else {
 						file = null;
 						showPreview(null);
+					}
+				});
+			}
+
+			function deleteFile(name, location){
+				var locationLabel = location === 'usb' ? 'the USB drive' : 'internal storage';
+				if (!confirm("Delete '" + name + "' from " + locationLabel + "?\n\nThis cannot be undone.")) return;
+				fetch('/api/delete-file', {
+					method: 'POST',
+					headers: {'Content-Type': 'application/json'},
+					body: JSON.stringify({filename: name, location: location})
+				})
+				.then(r => r.json())
+				.then(result => {
+					if (result.error) {
+						alert("Error: " + result.error);
+					} else {
+						loadUsbFiles();
+					}
+				});
+			}
+
+			function renameFile(name, location){
+				var newName = prompt("Rename '" + name + "' to:", name);
+				if (!newName || newName === name) return;
+				fetch('/api/rename-file', {
+					method: 'POST',
+					headers: {'Content-Type': 'application/json'},
+					body: JSON.stringify({filename: name, newFilename: newName, location: location})
+				})
+				.then(r => r.json())
+				.then(result => {
+					if (result.error) {
+						alert("Error: " + result.error);
+					} else {
+						loadUsbFiles();
 					}
 				});
 			}
