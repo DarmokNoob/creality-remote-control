@@ -201,6 +201,18 @@
 					return;
 				}
 
+				// Known firmware quirk: once a print finishes (printStatus
+				// goes to PRINT_COMPLETE), the printer silently refuses any
+				// new native upload until it's rebooted - clicking Upload
+				// just does nothing, no error. Catch it here instead of
+				// leaving the user to click into a dead end.
+				if (lastPrintStatus === "PRINT_COMPLETE") {
+					if (confirm("The printer won't accept a new upload until it's rebooted after finishing a print (a known firmware quirk).\n\nReboot now? Wait about a minute afterward, then try uploading again.")) {
+						doReboot();
+					}
+					return;
+				}
+
 				extras = {
 					filename: file.name,
 					offset: "0", // why string?
@@ -612,14 +624,7 @@
 				document.getElementById('lightboxOverlay').classList.remove('active');
 			}
 
-			function rebootPrinter(){
-				if (lastPrintStatus === "PRINT_PROCESSING" || lastPrintStatus === "PRINT_PAUSE") {
-					alert("Cannot reboot while a print is active (" + lastPrintStatus + ").\n\nStop the current print first.");
-					return;
-				}
-
-				if (!confirm("Reboot the printer?\n\nThis will restart the touchscreen, camera feed, and this web UI. Useful for clearing a stuck PRINT_END state remotely.\n\nThe page will be unreachable for about a minute while it boots.")) return;
-
+			function doReboot(){
 				fetch('/api/reboot', { method: 'POST' })
 					.then(r => r.json())
 					.then(result => {
@@ -628,6 +633,17 @@
 					.catch(err => {
 						alert("Reboot triggered (connection dropped as expected).");
 					});
+			}
+
+			function rebootPrinter(){
+				if (lastPrintStatus === "PRINT_PROCESSING" || lastPrintStatus === "PRINT_PAUSE") {
+					alert("Cannot reboot while a print is active (" + lastPrintStatus + ").\n\nStop the current print first.");
+					return;
+				}
+
+				if (!confirm("Reboot the printer?\n\nThis will restart the touchscreen, camera feed, and this web UI. Useful for clearing a stuck PRINT_END state remotely.\n\nThe page will be unreachable for about a minute while it boots.")) return;
+
+				doReboot();
 			}
 		</script>
    	</body>
