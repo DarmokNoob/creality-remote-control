@@ -97,6 +97,20 @@ func handleLoadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	existing, err := listCxdlpFiles(internalPath)
+	if err != nil {
+		writeJSONError(w, 500, "failed to list existing files: "+err.Error())
+		return
+	}
+
+	// No-op fast path: the requested file is already the only thing loaded,
+	// so there's nothing to delete/copy - and nothing worth querying print
+	// status over either, since we're not about to touch any files.
+	if len(existing) == 1 && existing[0] == req.Filename {
+		writeJSON(w, map[string]string{"status": "ok", "filename": req.Filename})
+		return
+	}
+
 	// Best-effort safety backstop: if we can confirm a print is actively
 	// running, refuse to blow away the internal storage it's reading from.
 	// If the printer's status can't be reached, fail open rather than
@@ -106,11 +120,6 @@ func handleLoadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	existing, err := listCxdlpFiles(internalPath)
-	if err != nil {
-		writeJSONError(w, 500, "failed to list existing files: "+err.Error())
-		return
-	}
 	for _, name := range existing {
 		// If this file only ever lived on internal storage (e.g. it landed
 		// via native upload, bypassing the USB drive entirely), back it up

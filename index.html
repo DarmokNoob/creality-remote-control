@@ -4,6 +4,7 @@
 	<head>
 		<title>Creality Halot Remote Control</title>
 		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<link rel="icon" type="image/svg+xml" href="favicon.svg">
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js" integrity="sha512-g2TeAWw5GPnX7z0Kn8nFbYfeHcvAu/tx6d6mrLe/90mkCxO+RcptyYpksUz35EO337F83bZwcmUyHiHamspkfg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.js" integrity="sha512-NQVmLzNy4Lr5QTrmXvq/WzTMUnRHmv7nyIT/M6LyGPBS+TIeRxZ+YQaqWxjpRpvRMQSuYPQURZz/+pLi81xXeA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<link rel="stylesheet" href="style.css">
@@ -86,7 +87,7 @@
 			</div>
 
 			<div class="panel" id="completionPanel">
-				<b>Estimated Completion</b><br>
+				<b id="completionHeading">Current Time</b><br>
 				<div class="completion-time" id="completionTime">—</div>
 			</div>
 		</div>
@@ -101,6 +102,11 @@
 			var lastPrintStatus = null;
 			var passwordSynced = false;
 			var authErrorAlerted = false;
+			// Rough pre-print time estimate parsed straight from the loaded
+			// file's own header by halot-server (/api/status) - refreshed
+			// whenever the loaded file changes, not polled continuously,
+			// since it triggers a real file parse + WS round-trip server-side.
+			var loadedFileEstimateSeconds = null;
 	
 			document.getElementById('inputFile').addEventListener('change', function(e) {
 				  file = document.getElementById('inputFile').files[0];
@@ -136,13 +142,29 @@
 				document.getElementById('progressFilename').textContent = stat.filename || 'No active print';
 				document.getElementById('progressLayerText').textContent = stat.curSliceLayer + ' / ' + stat.sliceLayerCount;
 
-				// Idle placeholder is just the current time, so the display
-				// always shows something recognizable; once actively
-				// printing it switches to a real projected finish time
-				// (and a distinct color, via the 'estimating' class).
+				// While actively printing, show a real projected finish time
+				// from the printer's own live countdown. While idle, fall
+				// back to a rough estimate parsed from the loaded file's
+				// header if one's available, and failing that, just the
+				// current time so the display always shows something
+				// recognizable. Each tier gets a distinct heading so it's
+				// clear which kind of number is being shown.
 				var isEstimating = stat.printRemainTime && stat.printStatus === "PRINT_PROCESSING";
-				var doneAtSource = isEstimating ? new Date(Date.now() + stat.printRemainTime * 1000) : new Date();
+				var heading, doneAtSource;
+				if (isEstimating) {
+					heading = "Estimated Completion";
+					doneAtSource = new Date(Date.now() + stat.printRemainTime * 1000);
+				} else if (loadedFileEstimateSeconds) {
+					heading = "Est. Completion (rough)";
+					doneAtSource = new Date(Date.now() + loadedFileEstimateSeconds * 1000);
+					isEstimating = true; // reuse the same blue "estimating" treatment
+				} else {
+					heading = "Current Time";
+					doneAtSource = new Date();
+				}
 				var doneAtText = doneAtSource.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'});
+
+				document.getElementById('completionHeading').textContent = heading;
 
 				[document.getElementById('completionTime'), document.getElementById('completionTimeMobile')].forEach(function(el){
 					el.textContent = doneAtText;
@@ -608,6 +630,16 @@
 						file = null;
 						showPreview(null);
 					}
+
+					refreshLoadedFileEstimate();
+				});
+			}
+
+			function refreshLoadedFileEstimate(){
+				fetch('/api/status').then(function(r){ return r.json(); }).then(function(stat){
+					loadedFileEstimateSeconds = stat.estimatedPrintTimeSeconds || null;
+				}).catch(function(){
+					loadedFileEstimateSeconds = null;
 				});
 			}
 

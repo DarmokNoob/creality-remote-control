@@ -41,6 +41,12 @@ type printerStatus struct {
 	CurSliceLayer   int    `json:"curSliceLayer"`
 	SliceLayerCount int    `json:"sliceLayerCount"`
 	PrintRemainTime int    `json:"printRemainTime"`
+
+	// EstimatedPrintTimeSeconds is populated locally by handleStatus (not
+	// part of the printer's own WS response, so UnmarshalJSON below never
+	// touches it) - a rough estimate computed straight from the loaded
+	// .cxdlp file's own header, only while nothing's actively printing.
+	EstimatedPrintTimeSeconds int `json:"estimatedPrintTimeSeconds,omitempty"`
 }
 
 func (s *printerStatus) UnmarshalJSON(data []byte) error {
@@ -100,6 +106,15 @@ func handleStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, 502, "could not reach printer status: "+err.Error())
 		return
 	}
+
+	if !isActivePrintStatus(status.PrintStatus) {
+		// Best-effort: an estimate is a nice-to-have, not worth failing the
+		// whole status response over if the loaded file can't be parsed.
+		if est, err := estimateLoadedFilePrintTime(); err == nil {
+			status.EstimatedPrintTimeSeconds = est
+		}
+	}
+
 	writeJSON(w, status)
 }
 
