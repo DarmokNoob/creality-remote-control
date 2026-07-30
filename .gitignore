@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 deploy.sh
 go-server/halot-server
+tls-proxy/tls-proxy
+tls-proxy/tls-proxy.exe
+go-server/halot-server.exe

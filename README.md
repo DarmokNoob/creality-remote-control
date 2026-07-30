@@ -14,11 +14,7 @@ that protocol.
 ## Why this exists
 
 The Halot One's official control options are Chitubox (subscription-based
-slicer) or the Creality Cloud app (routes everything through Creality's
-servers, including the camera feed). Neither is local-only or free of
-external dependencies. This project replaces both with something that runs
-entirely on your own network, using the printer's existing (but
-undocumented) local WebSocket API and a small custom Go server for
+slicer) or the Creality Cloud app (routes everything through Creality's ) local WebSocket API and a small custom Go server for
 everything the stock firmware doesn't expose over that API.
 
 ## Architecture
