@@ -89,6 +89,44 @@ a { color: var(--link); }
 	border-radius: 4px;
 }
 
+/* Blocks interaction while a file copy/move is in flight server-side
+ * (load-file, upload's pre-backup step) - these scale with file size and
+ * can take several seconds, during which nothing else visibly indicated
+ * that something was happening. */
+.busy-overlay {
+	display: none;
+	position: fixed;
+	top: 0; left: 0;
+	width: 100%; height: 100%;
+	background: rgba(0, 0, 0, 0.6);
+	z-index: 1500;
+	align-items: center;
+	justify-content: center;
+}
+.busy-overlay.active { display: flex; }
+.busy-message {
+	background: var(--panel-bg);
+	color: var(--fg);
+	border: 2px solid var(--border);
+	border-radius: 8px;
+	padding: 20px 30px;
+	font-size: 16px;
+	font-weight: bold;
+	text-align: center;
+}
+.busy-spinner {
+	width: 32px;
+	height: 32px;
+	border: 4px solid var(--border);
+	border-top-color: #4697bd;
+	border-radius: 50%;
+	margin: 0 auto 12px auto;
+	animation: busy-spin 0.8s linear infinite;
+}
+@keyframes busy-spin {
+	to { transform: rotate(360deg); }
+}
+
 .preview-filename {
 	font-weight: bold;
 	font-size: 14px;
@@ -298,7 +336,7 @@ input[type=text] {
 	.status-block { order: -2; margin-bottom: 16px; min-width: 0; }
 	#fileCmds { order: -1; margin-bottom: 16px; min-width: 0; }
 	#usbFiles { order: 0; margin-bottom: 16px; min-width: 0; }
-	#udiskOnlyFiles { order: 0; margin-bottom: 16px; min-width: 0; }
+	#loadedFileSection { order: 0; margin-bottom: 16px; min-width: 0; }
 
 	.preview-box { display: none; }
 	#completionPanel { display: none; }

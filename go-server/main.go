@@ -33,6 +33,7 @@ func main() {
 	mux.HandleFunc("/api/load-file", handleLoadFile)
 	mux.HandleFunc("/api/delete-file", handleDeleteFile)
 	mux.HandleFunc("/api/rename-file", handleRenameFile)
+	mux.HandleFunc("/api/copy-file", handleCopyFile)
 	mux.HandleFunc("/api/thumbnail", handleThumbnail)
 	mux.HandleFunc("/api/reboot", handleReboot)
 	mux.HandleFunc("/api/status", handleStatus)

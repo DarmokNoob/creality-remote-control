@@ -13,6 +13,12 @@
 	<div class="lightbox-overlay" id="lightboxOverlay" onclick="closeLightbox()">
 		<img id="lightboxImg">
 	</div>
+	<div class="busy-overlay" id="busyOverlay">
+		<div class="busy-message">
+			<div class="busy-spinner"></div>
+			<div id="busyMessageText">Loading...</div>
+		</div>
+	</div>
 	<div class="main-layout">
 		<div class="left-column">
 			<div id = "sse">
@@ -31,9 +37,9 @@
 					<input type=submit value="Refresh" onClick="javascript:loadUsbFiles()">
 					<div id="usbFileList" class="file-list"></div>
 			</div><br>
-			<div id = "udiskOnlyFiles">
+			<div id = "loadedFileSection">
 					<b>Loaded Print File:</b>
-					<div id="udiskOnlyFileList" class="file-list"></div>
+					<div id="loadedFileList" class="file-list"></div>
 			</div><br>
 			<div id = "cmds">
 				<input type=submit value="Print" onClick="javascript:startPrint()">
@@ -164,11 +170,21 @@
 			}
 
 			function printFileStatus(stat){
+				// START_DATA and CHECK_DATA share this renderer but carry
+				// different fields (confirmed from real captured traffic:
+				// START_DATA has received/size, never checkstate; CHECK_DATA
+				// has checkstate, never received/size) - only render what's
+				// actually present, instead of computing on undefined and
+				// producing "NaN MB" / a default-to-"ERROR" checkstate line.
 				code = "";
-				code += "Sent: " + stat.received/(1024*1024) + " MB<br>\n";
-				code += "Size: " + stat.size/(1024*1024) + " MB<br>\n";
-				code += "Progress: " + Math.round((stat.received/stat.size)*100) + "%<br>\n";
-				code += "Checked: " + (stat.checkstate ? "OK" : "ERROR") + "<br>\n";
+				if (stat.received !== undefined && stat.size !== undefined) {
+					code += "Sent: " + (Number(stat.received)/(1024*1024)).toFixed(2) + " MB<br>\n";
+					code += "Size: " + (Number(stat.size)/(1024*1024)).toFixed(2) + " MB<br>\n";
+					code += "Progress: " + Math.round((Number(stat.received)/Number(stat.size))*100) + "%<br>\n";
+				}
+				if (stat.checkstate !== undefined) {
+					code += "Checked: " + (Number(stat.checkstate) === 1 ? "OK" : "ERROR") + "<br>\n";
+				}
 
 				document.getElementById('fileStatus').innerHTML = code;
 			}
@@ -213,12 +229,43 @@
 					return;
 				}
 
-				extras = {
-					filename: file.name,
-					offset: "0", // why string?
-					size: file.size.toString(), // why?
-				}
-				sendCmd("START_FILE", extras);
+				// The native upload path talks directly to the printer,
+				// bypassing halot-server entirely - and the printer clears
+				// whatever's on internal storage when a new upload starts,
+				// with no backup of its own. Back up anything there that
+				// isn't already on the USB drive first, so this can't
+				// silently destroy an unsaved file the way it used to.
+				showBusy("Preparing upload...");
+				backupLoadedFileIfNeeded().then(function(){
+					hideBusy();
+					extras = {
+						filename: file.name,
+						offset: "0", // why string?
+						size: file.size.toString(), // why?
+					}
+					sendCmd("START_FILE", extras);
+				});
+			}
+
+			function backupLoadedFileIfNeeded(){
+				return Promise.all([
+					fetch('/api/usb-files').then(function(r){ return r.json(); }),
+					fetch('/api/udisk-files').then(function(r){ return r.json(); })
+				]).then(function(results){
+					var usbFiles = results[0];
+					var udiskFiles = results[1];
+					var toBackup = udiskFiles.filter(function(name){ return !usbFiles.includes(name); });
+					return Promise.all(toBackup.map(function(name){
+						return fetch('/api/copy-file', {
+							method: 'POST',
+							headers: {'Content-Type': 'application/json'},
+							body: JSON.stringify({filename: name, fromLocation: 'udisk', toLocation: 'usb'})
+						}).catch(function(){});
+					}));
+				}).catch(function(){
+					// Best-effort - don't block the upload if this check
+					// itself fails (e.g. halot-server briefly unreachable).
+				});
 			}
 
 			function startPrint(){
@@ -394,8 +441,16 @@
 
 						} else if (cmd == "CHECK_DATA") {
 							printFileStatus(msg);
-							if (msg.checkstate && msg.received >= msg.size) {
+							// Confirmed from real captured traffic: CHECK_DATA
+							// carries only {checkstate, cmd, key} - no
+							// received/size - and fires exactly once, right
+							// after the final START_DATA. It IS the upload's
+							// completion signal; checkstate is numeric 1 when
+							// the printer's checksum matched.
+							if (msg.checkstate === 1) {
 								loadUsbFiles();
+							} else {
+								alert("Upload finished but the printer reported a checksum problem (checkstate=" + msg.checkstate + "). The file may be corrupted - try uploading again.");
 							}
 						}
 
@@ -532,18 +587,19 @@
 						listDiv.appendChild(makeFileRow(name, 'usb', loaded));
 					});
 
-					// Files that landed via native upload never touch the USB
-					// drive, so they'd otherwise be invisible/unmanageable here.
-					var udiskOnly = udiskFiles.filter(function(name){ return !usbFiles.includes(name); });
-					var udiskOnlyListDiv = document.getElementById('udiskOnlyFileList');
-					udiskOnlyListDiv.innerHTML = '';
-					udiskOnly.forEach(function(name){
-						udiskOnlyListDiv.appendChild(makeFileRow(name, 'udisk', true));
+					// Always show whatever's actually loaded on internal
+					// storage, regardless of whether it also happens to
+					// exist on the USB drive - a single reliable "what's
+					// loaded right now" indicator, not just for native
+					// uploads (which would otherwise be invisible/
+					// unmanageable here, since they never touch the USB list).
+					var loadedListDiv = document.getElementById('loadedFileList');
+					loadedListDiv.innerHTML = '';
+					udiskFiles.forEach(function(name){
+						loadedListDiv.appendChild(makeFileRow(name, 'udisk', true));
 					});
-					// Nothing to show is the common case (everything on
-					// internal storage also came from the USB drive) - don't
-					// leave an empty heading with nothing under it.
-					document.getElementById('udiskOnlyFiles').style.display = udiskOnly.length > 0 ? '' : 'none';
+					// Hide the section only when nothing is loaded at all.
+					document.getElementById('loadedFileSection').style.display = udiskFiles.length > 0 ? '' : 'none';
 
 					if (udiskFiles.length > 0) {
 						file = {name: udiskFiles[0]};
@@ -598,6 +654,7 @@
 				}
 
 				if (!confirm("Load '" + name + "' from USB into the printer's queue?\n\nThis will replace any file currently loaded.")) return;
+        		showBusy("Loading '" + name + "'...");
         		fetch('/api/load-file', {
                 	method: 'POST',
                 	headers: {'Content-Type': 'application/json'},
@@ -605,6 +662,7 @@
         		})
         		.then(r => r.json())
         		.then(result => {
+				hideBusy();
 				if (result.error) {
 					alert("Error: " + result.error);
                 } else {
@@ -612,6 +670,10 @@
 					alert("Loaded: " + result.filename + "\nReady to print.");
 					loadUsbFiles();
                 	}
+        		})
+        		.catch(function(err){
+				hideBusy();
+				alert("Error loading file: " + err);
         		});
 			}
 			
@@ -622,6 +684,18 @@
 
 			function closeLightbox(){
 				document.getElementById('lightboxOverlay').classList.remove('active');
+			}
+
+			// Blocks interaction during file copy/move operations that scale
+			// with file size (load-file, upload's pre-backup step) and can
+			// take several seconds with no other visible feedback otherwise.
+			function showBusy(message){
+				document.getElementById('busyMessageText').textContent = message;
+				document.getElementById('busyOverlay').classList.add('active');
+			}
+
+			function hideBusy(){
+				document.getElementById('busyOverlay').classList.remove('active');
 			}
 
 			function doReboot(){
